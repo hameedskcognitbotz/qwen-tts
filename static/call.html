@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Call | Qwen3-TTS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --secondary: #a855f7;
+            --bg-dark: #020617;
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .bg-blobs {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            overflow: hidden;
+            opacity: 0.3;
+        }
+
+        .blob {
+            position: absolute;
+            filter: blur(120px);
+            border-radius: 50%;
+            animation: move 20s infinite alternate;
+        }
+
+        .blob-1 {
+            width: 500px;
+            height: 500px;
+            background: var(--primary);
+            top: -150px;
+            left: 10%;
+        }
+
+        .blob-2 {
+            width: 400px;
+            height: 400px;
+            background: var(--secondary);
+            bottom: -100px;
+            right: 10%;
+        }
+
+        @keyframes move {
+            from {
+                transform: translate(0, 0) scale(1);
+            }
+
+            to {
+                transform: translate(50px, 50px) scale(1.1);
+            }
+        }
+
+        /* Call Interface */
+        .call-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3rem;
+            z-index: 10;
+            width: 100%;
+            max-width: 600px;
+        }
+
+        .status-text {
+            font-size: 1.5rem;
+            font-weight: 300;
+            letter-spacing: 2px;
+            color: var(--text-dim);
+            height: 40px;
+            text-align: center;
+            transition: color 0.3s;
+        }
+
+        .visualizer-ring {
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.03);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 0 0 0 rgba(99, 102, 241, 0);
+        }
+
+        /* States */
+        /* Listening */
+        .state-listening .visualizer-ring {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 20px rgba(99, 102, 241, 0.1);
+            animation: breathe 3s infinite ease-in-out;
+        }
+
+        /* Thinking */
+        .state-thinking .visualizer-ring {
+            border-color: var(--secondary);
+            animation: spin 2s linear infinite;
+            border-top-color: transparent;
+            border-left-color: transparent;
+        }
+
+        /* Speaking */
+        .state-speaking .visualizer-ring {
+            border-color: #22d3ee;
+            background: rgba(34, 211, 238, 0.1);
+            animation: pulse-speak 0.8s infinite alternate;
+        }
+
+        @keyframes breathe {
+            0% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.4);
+            }
+
+            50% {
+                transform: scale(1.05);
+                box-shadow: 0 0 50px 20px rgba(99, 102, 241, 0);
+            }
+
+            100% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(99, 102, 241, 0);
+            }
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        @keyframes pulse-speak {
+            from {
+                transform: scale(0.95);
+                opacity: 0.8;
+            }
+
+            to {
+                transform: scale(1.1);
+                opacity: 1;
+                box-shadow: 0 0 40px rgba(34, 211, 238, 0.5);
+            }
+        }
+
+        .control-bar {
+            display: flex;
+            gap: 2rem;
+        }
+
+        .btn-control {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+            font-size: 1.2rem;
+        }
+
+        .btn-end {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-end:hover {
+            background: #dc2626;
+            transform: scale(1.1);
+        }
+
+        .btn-mic-toggle {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+
+        .btn-mic-toggle:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .transcript-display {
+            font-size: 1.5rem;
+            color: white;
+            max-width: 800px;
+            text-align: center;
+            line-height: 1.4;
+            min-height: 3rem;
+            transition: all 0.3s ease;
+        }
+
+        .transcript-display.interim {
+            opacity: 0.7;
+            font-style: italic;
+        }
+
+        .transcript-overlay {
+            position: absolute;
+            bottom: 120px;
+            width: 80%;
+            text-align: center;
+            font-size: 1.1rem;
+            color: rgba(255, 255, 255, 0.7);
+            font-weight: 300;
+            pointer-events: none;
+        }
+
+        /* Setup Modal */
+        .setup-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(2, 6, 23, 0.95);
+            backdrop-filter: blur(10px);
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: #0f172a;
+            padding: 2.5rem;
+            border-radius: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            width: 90%;
+            max-width: 500px;
+        }
+
+        .modal-content h2 {
+            font-size: 2rem;
+            margin-bottom: 2rem;
+            text-align: center;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: var(--text-dim);
+            font-size: 0.9rem;
+        }
+
+        select,
+        textarea {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 1rem;
+            border-radius: 12px;
+            color: white;
+            font-size: 1rem;
+            margin-bottom: 1.5rem;
+            outline: none;
+        }
+
+        .start-btn {
+            width: 100%;
+            padding: 1.2rem;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-weight: 800;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .start-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+
+<body class="state-idle">
+    <div class="bg-blobs">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+    </div>
+
+    <!-- Call Interface -->
+    <div class="call-container hidden" id="call_interface">
+        <div class="status-text" id="status">Connecting...</div>
+
+        <div class="visualizer-ring">
+            <svg width="60" height="60" viewBox="0 0 24 24" fill="currentColor" style="opacity: 0.8;">
+                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <line x1="12" y1="19" x2="12" y2="23" stroke="currentColor" stroke-width="2" />
+                <line x1="8" y1="23" x2="16" y2="23" stroke="currentColor" stroke-width="2" />
+            </svg>
+        </div>
+
+        <div class="transcript-overlay" id="transcript"></div>
+
+        <div class="control-bar">
+            <!-- <button class="btn-control btn-mic-toggle">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+            </button> -->
+            <button class="btn-control btn-end" onclick="endCall()" title="End Call">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path
+                        d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91" />
+                    <line x1="23" y1="1" x2="1" y2="23" />
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Setup Modal -->
+    <div class="setup-modal" id="setup_modal">
+        <div class="modal-content">
+            <h2>Start Voice Call</h2>
+
+            <label>Select AI Voice</label>
+            <select id="voice_select">
+                <option value="" disabled selected>Loading voices...</option>
+            </select>
+
+            <label>System Persona</label>
+            <textarea id="system_prompt"
+                rows="3">You are a helpful, witty, and conversational AI assistant. You answer concisely and keep the conversation engaging.</textarea>
+
+            <button class="start-btn" onclick="startCallLogic()">Start Conversation</button>
+        </div>
+    </div>
+
+    <!-- Hidden Audio Player -->
+    <audio id="audio_player" style="display:none;"></audio>
+
+    <script>
+        // DOM Elements
+        const setupModal = document.getElementById('setup_modal');
+        const callInterface = document.getElementById('call_interface');
+        const voiceSelect = document.getElementById('voice_select');
+        const body = document.body;
+        const statusEl = document.getElementById('status');
+        const transcriptEl = document.getElementById('transcript');
+        const audioPlayer = document.getElementById('audio_player');
+
+        // Logic State
+        let isCallActive = false;
+        let conversationHistory = [];
+        let recognition = null;
+        let selectedVoiceId = null;
+        let systemPrompt = "";
+
+        // Setup: Load Voices
+        async function loadVoices() {
+            try {
+                const res = await fetch('/voices');
+                const voices = await res.json();
+                voiceSelect.innerHTML = '';
+                voices.forEach(v => {
+                    const opt = document.createElement('option');
+                    opt.value = v.id;
+                    opt.textContent = v.name;
+                    voiceSelect.appendChild(opt);
+                });
+                if (voices.length > 0) voiceSelect.value = voices[0].id; // auto select first
+            } catch (e) {
+                console.error("Failed to load voices");
+            }
+        }
+        loadVoices();
+
+        // Setup: Init Logic
+        function startCallLogic() {
+            selectedVoiceId = voiceSelect.value;
+            systemPrompt = document.getElementById('system_prompt').value;
+
+            if (!selectedVoiceId) {
+                alert("Please select a voice. Save one in the Studio if none exist!");
+                return;
+            }
+
+            // check microphone support
+            if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+                alert("Your browser does not support Web Speech API. Please use Chrome.");
+                return;
+            }
+
+            // UI Transition
+            setupModal.classList.add('hidden');
+            callInterface.classList.remove('hidden');
+
+            isCallActive = true;
+            initSpeechRecognition();
+            // Make AI speak first
+            initiateCall();
+        }
+
+        let socket = null;
+        let audioQueue = [];
+        let isPlaying = false;
+        let allAudioReceived = false;
+
+        async function connectWebSocket() {
+            return new Promise((resolve, reject) => {
+                if (socket && socket.readyState === WebSocket.OPEN) {
+                    resolve(socket);
+                    return;
+                }
+
+                const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                const wsUrl = `${protocol}//${window.location.host}/ws/chat`;
+                socket = new WebSocket(wsUrl);
+
+                socket.onopen = () => {
+                    console.log("WebSocket connected for Call");
+                    resolve(socket);
+                };
+
+                socket.onerror = (error) => {
+                    console.error("WebSocket Error", error);
+                    reject(error);
+                };
+
+                socket.onclose = () => {
+                    console.log("WebSocket disconnected");
+                    socket = null;
+                    if (isCallActive) {
+                        statusEl.textContent = "Reconnecting...";
+                        setTimeout(connectWebSocket, 2000);
+                    }
+                };
+
+                // Central message handler for the call
+                socket.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+
+                    if (data.status === 'partial_audio') {
+                        setVisualState('speaking');
+                        statusEl.textContent = "Speaking...";
+
+                        // Push to queue
+                        const audio = new Audio(`data:audio/wav;base64,${data.audio}`);
+                        audioQueue.push({ audio, text: data.text });
+
+                        if (!isPlaying) playNextInQueue();
+
+                    } else if (data.status === 'complete') {
+                        allAudioReceived = true;
+                        conversationHistory.push({ role: "assistant", content: data.full_text });
+                        // If queue is empty, we might already be done
+                        if (!isPlaying && audioQueue.length === 0) {
+                            finishSpeakingTurn();
+                        }
+                    } else if (data.error) {
+                        console.error(data.error);
+                        statusEl.textContent = "Error: " + data.error;
+                        setVisualState('idle');
+                    }
+                };
+            });
+        }
+
+        function playNextInQueue() {
+            if (audioQueue.length === 0) {
+                isPlaying = false;
+                if (allAudioReceived) {
+                    finishSpeakingTurn();
+                }
+                return;
+            }
+
+            isPlaying = true;
+            const item = audioQueue.shift();
+            transcriptEl.textContent = `"${item.text}"`;
+            item.audio.play();
+            item.audio.onended = () => {
+                playNextInQueue();
+            };
+        }
+
+        function finishSpeakingTurn() {
+            if (isCallActive) {
+                statusEl.textContent = "Listening...";
+                transcriptEl.textContent = "";
+                setVisualState('listening');
+                startListening();
+            }
+        }
+
+        async function initiateCall() {
+            statusEl.textContent = "Connecting...";
+            setVisualState('thinking');
+
+            try {
+                const ws = await connectWebSocket();
+                const startPrompt = "The user has picked up the call. Please introduce yourself briefly and start the conversation.";
+
+                audioQueue = [];
+                isPlaying = false;
+                allAudioReceived = false;
+
+                ws.send(JSON.stringify({
+                    text: startPrompt,
+                    voice_id: selectedVoiceId,
+                    history: [],
+                    system_prompt: systemPrompt
+                }));
+            } catch (e) {
+                console.error(e);
+                statusEl.textContent = "Connection error. Retrying...";
+                setTimeout(initiateCall, 2000);
+            }
+        }
+
+        function endCall() {
+            isCallActive = false;
+            if (socket) socket.close();
+            if (recognition) recognition.stop();
+
+            // UI Reset
+            callInterface.classList.add('hidden');
+            setupModal.classList.remove('hidden');
+            setVisualState('idle');
+        }
+
+        function initSpeechRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.interimResults = true; // Show text as you talk!
+            recognition.lang = 'en-US';
+
+            recognition.onstart = () => {
+                if (isCallActive) {
+                    setVisualState('listening');
+                    statusEl.textContent = "Listening...";
+                    transcriptEl.classList.add('interim');
+                }
+            };
+
+            recognition.onresult = (event) => {
+                let interimTranscript = '';
+                let finalTranscript = '';
+
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    if (event.results[i].isFinal) {
+                        finalTranscript += event.results[i][0].transcript;
+                    } else {
+                        interimTranscript += event.results[i][0].transcript;
+                    }
+                }
+
+                if (finalTranscript) {
+                    console.log("Final Speech:", finalTranscript);
+                    transcriptEl.classList.remove('interim');
+                    processUserMessage(finalTranscript);
+                } else {
+                    // Show what we think they are saying
+                    transcriptEl.textContent = interimTranscript;
+                }
+            };
+
+            recognition.onerror = (event) => {
+                console.error("Speech Recognition Error:", event.error);
+                if (event.error === 'no-speech') {
+                    statusEl.textContent = "Didn't hear anything...";
+                } else if (event.error === 'not-allowed') {
+                    statusEl.textContent = "Microphone blocked!";
+                    isCallActive = false;
+                }
+            };
+
+            recognition.onend = () => {
+                transcriptEl.classList.remove('interim');
+                // Auto-restart if we are still in listening mode
+                if (isCallActive && document.body.classList.contains('state-listening')) {
+                    console.log("Recognition ended. Restarting...");
+                    try { recognition.start(); } catch (e) { }
+                }
+            };
+        }
+
+        function startListening() {
+            if (!isCallActive) return;
+            try {
+                recognition.start();
+            } catch (e) {
+                console.warn("Recognition already active");
+            }
+        }
+
+        async function processUserMessage(text) {
+            if (!text || text.trim().length < 2) return;
+
+            // Stop recognition immediately to avoid double firing
+            try { recognition.stop(); } catch (e) { }
+
+            setVisualState('thinking');
+            statusEl.textContent = "Thinking...";
+            transcriptEl.textContent = `"${text}"`;
+            conversationHistory.push({ role: "user", content: text });
+
+            audioQueue = [];
+            isPlaying = false;
+            allAudioReceived = false;
+
+            try {
+                const ws = await connectWebSocket();
+                ws.send(JSON.stringify({
+                    text: text,
+                    voice_id: selectedVoiceId,
+                    history: conversationHistory,
+                    system_prompt: systemPrompt
+                }));
+            } catch (e) {
+                console.error(e);
+                statusEl.textContent = "Socket error. Check connection.";
+            }
+        }
+
+        // Helper: Visual States
+        function setVisualState(state) {
+            body.className = `state-${state}`;
+        }
+
+    </script>
+</body>
+
+</html>

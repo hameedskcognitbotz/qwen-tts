@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice Chat | Qwen3-TTS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Inter:wght@300;400;500&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --secondary: #a855f7;
+            --bg-dark: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+            --user-msg-bg: #4f46e5;
+            --bot-msg-bg: #334155;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .bg-blobs {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            overflow: hidden;
+            opacity: 0.2;
+        }
+
+        .blob {
+            position: absolute;
+            filter: blur(100px);
+            border-radius: 50%;
+        }
+
+        .blob-1 {
+            width: 400px;
+            height: 400px;
+            background: var(--primary);
+            top: -100px;
+            right: -100px;
+        }
+
+        .blob-2 {
+            width: 350px;
+            height: 350px;
+            background: var(--secondary);
+            bottom: -100px;
+            left: -100px;
+        }
+
+        nav {
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(10px);
+            z-index: 10;
+        }
+
+        .brand {
+            font-family: 'Outfit', sans-serif;
+            font-weight: 800;
+            font-size: 1.25rem;
+            color: white;
+            text-decoration: none;
+        }
+
+        .main-container {
+            flex: 1;
+            display: flex;
+            height: calc(100vh - 60px);
+        }
+
+        /* Sidebar for Settings */
+        .sidebar {
+            width: 320px;
+            background: rgba(15, 23, 42, 0.95);
+            border-right: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            overflow-y: auto;
+        }
+
+        .sidebar h2 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.2rem;
+            color: var(--text-main);
+        }
+
+        .setting-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .setting-group label {
+            color: var(--text-dim);
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            font-weight: 600;
+        }
+
+        select,
+        input,
+        textarea {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 0.8rem;
+            color: white;
+            font-size: 0.95rem;
+            width: 100%;
+            outline: none;
+            transition: all 0.3s;
+        }
+
+        select:focus,
+        input:focus,
+        textarea:focus {
+            border-color: var(--primary);
+        }
+
+        /* Chat Area */
+        .chat-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: rgba(30, 41, 59, 0.2);
+            position: relative;
+        }
+
+        .messages {
+            flex: 1;
+            padding: 2rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            scroll-behavior: smooth;
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 1rem 1.5rem;
+            border-radius: 16px;
+            line-height: 1.5;
+            position: relative;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.user {
+            align-self: flex-end;
+            background: var(--primary);
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .message.bot {
+            align-self: flex-start;
+            background: var(--bot-msg-bg);
+            color: var(--text-main);
+            border-bottom-left-radius: 4px;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .audio-player {
+            margin-top: 0.5rem;
+            height: 32px;
+            width: 100%;
+            filter: invert(1);
+        }
+
+        .input-area {
+            padding: 1.5rem 2rem;
+            background: rgba(15, 23, 42, 0.9);
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .input-box {
+            flex: 1;
+            position: relative;
+        }
+
+        .input-box input {
+            padding-right: 3rem;
+            border-radius: 24px;
+        }
+
+        .mic-btn {
+            position: absolute;
+            right: 5px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: transparent;
+            border: none;
+            color: var(--text-dim);
+            padding: 0.5rem;
+            cursor: pointer;
+            border-radius: 50%;
+            transition: all 0.2s;
+        }
+
+        .mic-btn:hover {
+            color: var(--primary);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .mic-btn.recording {
+            color: #ef4444;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                transform: translateY(-50%) scale(1);
+            }
+
+            50% {
+                transform: translateY(-50%) scale(1.2);
+            }
+
+            100% {
+                transform: translateY(-50%) scale(1);
+            }
+        }
+
+        .send-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
+        }
+
+        .send-btn:hover {
+            transform: scale(1.05);
+            background: #4f46e5;
+        }
+
+        .send-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .indicator {
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            margin-left: 1rem;
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="bg-blobs">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+    </div>
+
+    <nav>
+        <a href="/" class="brand">QWEN3-TTS STUDIO</a>
+        <a href="/" style="color: var(--text-dim); text-decoration: none; font-size: 0.9rem;">Back to Home</a>
+    </nav>
+
+    <div class="main-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <h2>Chat Settings</h2>
+
+            <div class="setting-group">
+                <label>Active Voice</label>
+                <select id="voice_select">
+                    <option value="" disabled selected>Loading voices...</option>
+                </select>
+                <p style="font-size: 0.75rem; color: var(--text-dim);">Go to 'Voice Clone' to adding more voices.</p>
+            </div>
+
+            <div class="setting-group">
+                <label>System Persona</label>
+                <textarea id="system_prompt" rows="5"
+                    placeholder="Define the AI request here...">You are a helpful, witty, and conversational AI assistant. You answer concisely and keep the conversation engaging.</textarea>
+            </div>
+
+            <div class="setting-group">
+                <label>Language</label>
+                <select id="language">
+                    <option value="Auto">Auto Detect</option>
+                    <option value="English">English</option>
+                    <option value="Chinese">Chinese</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Chat Area -->
+        <div class="chat-area">
+            <div class="messages" id="messages_container">
+                <!-- Messages will appear here -->
+                <div class="message bot">
+                    <div class="text">Hello! I'm ready to chat. Select a voice from the sidebar and say something!</div>
+                </div>
+            </div>
+
+            <div class="input-area">
+                <div class="input-box">
+                    <input type="text" id="user_input" placeholder="Type a message or click mic..." autocomplete="off">
+                    <button class="mic-btn" id="mic_btn" title="Voice Input">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+                            <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                            <line x1="12" y1="19" x2="12" y2="23" />
+                            <line x1="8" y1="23" x2="16" y2="23" />
+                        </svg>
+                    </button>
+                </div>
+                <button class="send-btn" id="send_btn">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="22" y1="2" x2="11" y2="13" />
+                        <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                    </svg>
+                </button>
+                <span id="status_indicator" class="indicator">Generating...</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const chatContainer = document.getElementById('messages_container');
+        const userInput = document.getElementById('user_input');
+        const sendBtn = document.getElementById('send_btn');
+        const micBtn = document.getElementById('mic_btn');
+        const voiceSelect = document.getElementById('voice_select');
+        const statusIndicator = document.getElementById('status_indicator');
+
+        // State
+        let conversationHistory = [];
+
+        // Load Voices
+        async function loadVoices() {
+            try {
+                const res = await fetch('/voices');
+                const voices = await res.json();
+                voiceSelect.innerHTML = '<option value="" disabled selected>-- Select a Voice --</option>';
+                voices.forEach(v => {
+                    const opt = document.createElement('option');
+                    opt.value = v.id;
+                    opt.textContent = v.name;
+                    voiceSelect.appendChild(opt);
+                });
+            } catch (e) {
+                console.error("Failed to load voices", e);
+                voiceSelect.innerHTML = '<option>Error loading voices</option>';
+            }
+        }
+        loadVoices();
+
+        // Send Message
+        async function sendMessage() {
+            const text = userInput.value.trim();
+            const voiceId = voiceSelect.value;
+
+            if (!text) return;
+            if (!voiceId) {
+                alert("Please select a voice from the sidebar first!");
+                return;
+            }
+
+            // UI Update
+            appendMessage('user', text);
+            userInput.value = '';
+            setLoading(true);
+
+            // API Call
+            try {
+                const formData = new FormData();
+                formData.append('text', text);
+                formData.append('voice_id', voiceId);
+                formData.append('history', JSON.stringify(conversationHistory));
+                formData.append('system_prompt', document.getElementById('system_prompt').value);
+                formData.append('language', document.getElementById('language').value);
+
+                const response = await fetch('/chat/interact', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) throw new Error("API Error");
+
+                // Decode
+                const responseTextJson = response.headers.get('X-Response-Text');
+                const responseText = responseTextJson ? JSON.parse(responseTextJson) : "Audio received";
+                const blob = await response.blob();
+                const audioUrl = URL.createObjectURL(blob);
+
+                // Update UI with Bot Response
+                appendMessage('bot', responseText, audioUrl);
+
+                // Update History
+                conversationHistory.push({ role: "user", content: text });
+                conversationHistory.push({ role: "assistant", content: responseText });
+
+            } catch (e) {
+                console.error(e);
+                appendMessage('bot', "Sorry, I encountered an error: " + e.message);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        // Helper: Append Message
+        function appendMessage(role, text, audioUrl = null) {
+            const div = document.createElement('div');
+            div.className = `message ${role}`;
+
+            let html = `<div class="text">${text}</div>`;
+            if (audioUrl) {
+                html += `<audio class="audio-player" controls autoplay src="${audioUrl}"></audio>`;
+            }
+
+            div.innerHTML = html;
+            chatContainer.appendChild(div);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        // Helper: Loading State
+        function setLoading(isLoading) {
+            sendBtn.disabled = isLoading;
+            userInput.disabled = isLoading;
+            statusIndicator.style.display = isLoading ? 'block' : 'none';
+        }
+
+        // Event Listeners
+        sendBtn.addEventListener('click', sendMessage);
+        userInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+
+        // STT Logic
+        if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            const recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.interimResults = false;
+
+            micBtn.addEventListener('click', () => {
+                if (micBtn.classList.contains('recording')) {
+                    recognition.stop();
+                } else {
+                    recognition.start();
+                }
+            });
+
+            recognition.onstart = () => {
+                micBtn.classList.add('recording');
+                userInput.placeholder = "Listening...";
+            };
+
+            recognition.onend = () => {
+                micBtn.classList.remove('recording');
+                userInput.placeholder = "Type a message or click mic...";
+            };
+
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                userInput.value = transcript;
+                setTimeout(sendMessage, 500); // Auto-send after speaking
+            };
+        } else {
+            micBtn.style.display = 'none';
+        }
+    </script>
+</body>
+
+</html>
